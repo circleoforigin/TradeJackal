@@ -1,5 +1,21 @@
 # TradeJackal — Terrain System Design Specification
 
+## Current Development Direction
+
+**Status: Established**
+
+The existing Marching Cubes implementation shall serve as the foundation for initial map development.
+
+Initial landscapes shall emphasize broad, relatively flat areas, gentle elevation changes, rivers, ponds and lakes.
+
+Development of the experimental binary occupancy and planar tiled terrain systems is suspended. Both implementations shall be preserved for future evaluation.
+
+Complex terrain features and advanced mesh optimization are deferred until actual map requirements justify further development.
+
+The immediate development priority is the Map Editor, beginning with map configuration and elevation authoring, followed by hydrology and environmental placement.
+
+This development direction supersedes conflicting implementation priorities elsewhere in this specification.
+
 ## 1. Purpose
 
 The terrain system shall produce geographically coherent, three-dimensional landscapes through a combination of authored geographical definitions and deterministic procedural generation.
