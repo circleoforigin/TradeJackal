@@ -34,12 +34,7 @@ public partial class TerrainLab : Node3D
     SpinBox seed = null!, resolution = null!, scale = null!, variation = null!, height = null!, radius = null!, meters = null!;
     Node3D? terrain;
     Node3D lines = null!;
-    Vector3 focus;
-    float yaw = Mathf.DegToRad(45f);
-    float pitch = Mathf.DegToRad(35.264f);
-    bool wire;
-    Vector3 Right => new(MathF.Cos(yaw), 0, -MathF.Sin(yaw));
-    Vector3 Back => new(MathF.Sin(yaw), 0, MathF.Cos(yaw));
+    LabCamera controls = null!;
 
     public override void _Ready()
     {
@@ -47,6 +42,7 @@ public partial class TerrainLab : Node3D
         {
             RenderingServer.SetDebugGenerateWireframes(true);
             AddChild(camera);
+            controls = new(camera, frames);
             AddChild(new DirectionalLight3D
 {
     RotationDegrees = new(-45, -20, 0),
@@ -191,7 +187,7 @@ public partial class TerrainLab : Node3D
                     bytes += s.Bytes;
                 }
             }
-        focus.Y = (float)world.Base;
+        controls.SetHeight((float)world.Base);
         stats.Text = $"Total {timer.Elapsed.TotalMilliseconds:F1} ms   CPU {generation:F1} ms\n" +
             $"Mesh incl. sampling {generator.MeshMs:F1} ms\nCollision {collision:F1} ms\n" +
             $"{count} chunks   {vertices:N0} verts\n{triangles:N0} triangles\n" +
@@ -202,47 +198,15 @@ public partial class TerrainLab : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (e is InputEventMouseMotion m)
-        {
-            if (m.ButtonMask.HasFlag(MouseButtonMask.Right))
-            {
-                yaw -= m.Relative.X * 0.006f;
-                pitch = Math.Clamp(pitch + m.Relative.Y * 0.006f, 0.04f, 1.55f);
-            }
-            if (m.ButtonMask.HasFlag(MouseButtonMask.Middle))
-                focus -= (Right * m.Relative.X + camera.Basis.Y * (-m.Relative.Y)) * camera.Size / GetViewport().GetVisibleRect().Size.Y;
-        }
-        if (e is InputEventMouseButton { Pressed: true } b)
-            camera.Size = Math.Clamp(camera.Size * (b.ButtonIndex switch
-            {
-                MouseButton.WheelUp => 0.88f,
-                MouseButton.WheelDown => 1 / 0.88f,
-                _ => 1
-            }), 1, 300);
+        controls.Handle(e);
         if (e is not InputEventKey { Pressed: true, Echo: false } key) return;
         switch (key.Keycode)
         {
             case Key.R: Generate(); break;
             case Key.B: lines.Visible = !lines.Visible; break;
-            case Key.F:
-                wire = !wire;
-                GetViewport().DebugDraw = wire ? Viewport.DebugDrawEnum.Wireframe : Viewport.DebugDrawEnum.Disabled;
-                break;
-case Key.Home:
-    focus = new(0, (float)height.Value, 0);
-    camera.Size = 18;
-    yaw = Mathf.DegToRad(45f);
-    pitch = Mathf.DegToRad(35.264f);
-    break;
+            case Key.Home: controls.Reset(new(0, (float)height.Value, 0), 18); break;
         }
     }
 
-    public override void _Process(double delta)
-    {
-        static int Held(Key key) => Input.IsKeyPressed(key) ? 1 : 0;
-        focus += (Right * (Held(Key.D) - Held(Key.A)) + Back * (Held(Key.S) - Held(Key.W))) * camera.Size * (float)delta;
-        camera.Position = focus + (Back * MathF.Cos(pitch) + Vector3.Up * MathF.Sin(pitch)) * 400;
-        camera.LookAt(focus);
-        frames.Text = $"{Engine.GetFramesPerSecond()} FPS   {delta * 1000:F2} ms/frame";
-    }
+    public override void _Process(double delta) => controls.Update(delta);
 }

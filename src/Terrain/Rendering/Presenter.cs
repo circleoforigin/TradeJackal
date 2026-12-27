@@ -9,6 +9,13 @@ public static class Presenter
 
     public static MeshInstance3D Create(Surface s, Vector3 phase, ShaderMaterial material)
     {
+        var instance = Create(s, material);
+        instance.SetInstanceShaderParameter("phase", phase);
+        return instance;
+    }
+
+    public static MeshInstance3D Create(Surface s, Material material)
+    {
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = s.Points.ConvertAll(Convert).ToArray();
@@ -16,9 +23,7 @@ public static class Presenter
         arrays[(int)Mesh.ArrayType.Index] = s.Indices.ToArray();
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        var instance = new MeshInstance3D { Mesh = mesh, MaterialOverride = material };
-        instance.SetInstanceShaderParameter("phase", phase);
-        return instance;
+        return new MeshInstance3D { Mesh = mesh, MaterialOverride = material };
     }
 
     public static MeshInstance3D Bounds(int size)

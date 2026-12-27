@@ -402,8 +402,100 @@ Experimental decisions shall not be treated as permanent architectural commitmen
 
 Previous terrain experiments utilized implicit density fields, Marching Cubes, deterministic geographical generation, precision-preserving spatial coordinates and independent collision generation.
 
-The documentation of these experiments is preserved in TERRAIN_PROTOTYPE.md.
+The earlier specification is available in Git at `c542563:docs/TERRAIN.md`.
 
 Existing implementations may be reused where compatible with the revised terrain architecture.
 
 The revised specification describes the intended development direction rather than the current implementation status.
+
+## 23. Tiled Terrain Laboratory
+
+**Status: Implemented experiment.** These choices remain open for evaluation.
+Open `scenes/TiledTerrainLab.tscn` in Godot 4.8 .NET, build and press F6.
+F5 still launches the earlier lab. With the .NET executable on PATH, run
+`godot --headless res://scenes/TiledTerrainLab.tscn -- --test` after building.
+
+### Generation and geometry
+
+The default 80 × 80 map uses seed 42, feature scale 20 blocks, elevation
+variation 20 blocks (10 m maximum range) and 25% cragginess. The existing
+smooth geography provider samples seeded value noise every half meter.
+Scale sets the horizontal noise spacing. Variation bounds the vertical range.
+A particular map may use less than the full range. Before rounding to levels,
+the generator blends elevations toward broader shelves with a weight equal
+to the square root of the cragginess fraction. This increases multi-level
+drops without changing noise spacing. The percentage does not specify a
+fraction of faces. Low relief can leave little room for cliffs.
+
+TileVolume retains the settings and shared binary samples as vertical
+64-bit columns. Each 1 × 1 × 0.5 m block reads an 18-bit mask from its
+lower and upper 3 × 3 planes. Sharing samples avoids duplicating boundary
+state. Planes lie 0.25 m below and above each nominal elevation level.
+The block count includes the transition layer at the highest possible
+level, plus empty and full blocks scanned during extraction.
+
+TileMesher divides each block into eight triangular prisms around its
+center axis. Supported vertical node pairs are empty, lower occupied or
+both occupied. Seven mixed cases after sorting cover these configurations.
+Midpoints of crossing edges give neighboring prisms identical contours.
+Empty and full prisms emit nothing. Upper-only occupancy would require
+additional cases before overhangs or cavities could be extracted.
+
+Flat triangle normals preserve angular changes. Grass (#72964E) covers
+horizontal and sloping faces. Dirt (#896747) covers vertical faces.
+The two batches supply identical triangles to rendering and collision.
+The finite patch is open at the perimeter and underneath. Half-meter
+sampling can produce visibly stepped contours. There is no simplification.
+
+### Inspection and diagnostics
+
+Press R or Regenerate after changing settings. Compare cragginess at 0
+and 100 with the same seed. Change scale and variation separately. Right
+drag orbits, middle drag or WASD pans, wheel zooms and Home resets. B
+outlines block intersections, F toggles wireframe and T toggles the
+reference actor. Its center is grounded by raycast after regeneration.
+
+Width and depth accept 1–160, variation 0–48, cragginess 0–100 and scale
+2–160. The synchronous preview rejects more than 600,000 blocks. Large
+or rugged maps can still stall. Generation measures occupancy creation.
+Mesh time includes replacing the preview and uploading geometry. Collision
+measures shape and body creation. Total excludes the deferred actor raycast.
+Estimated bytes cover occupancy words and CPU positions, normals and indices.
+They exclude spare capacity, debug overlays, physics, GPU and engine overhead.
+
+## 24. Planar slopes
+
+**Experimental.** The selector in the tiled lab defaults to Binary occupancy.
+Selecting Planar slopes immediately rebuilds with the same seed, geographical
+provider and controls. The camera stays fixed when dimensions and variation
+are unchanged. Try 0% cragginess to isolate ramps, then 25% to inspect cliffs.
+
+The planar generator samples shared anchors every one to four meters depending
+on feature scale and available relief. It constrains anchor differences to
+multiples of that spacing in half-meter levels, then splits each square along
+the more level diagonal. Each of the two planes determines all intermediate
+nodes. This keeps adjacent faces on the same plane wherever gradients agree.
+The original eight triangles per footprint remain separate.
+
+Each 1 × 1 m footprint stores nine surface samples. A sample holds a vertical
+block address and a relative code of 0, 1 or 2 for bottom, middle or top.
+Absolute height in meters is 0.5 × (address + sector offset) + 0.25 × code.
+Steep faces can cross several half-meter layers. Cragginess reserves a
+fraction of the elevation range for whole-layer offsets along contours.
+Each triangle carries one offset so both sides of a cliff can occupy the
+same horizontal position. Dirt walls span the difference at shared edges.
+At very low remaining relief, the generator samples geography at triangle
+centers to locate shelves. The two modes share input geography but interpret
+cragginess differently.
+
+Planar block counts sum the vertical surface span in each footprint, at least
+one per footprint. Binary counts include every scanned layer. The planar
+payload estimate counts nine two-byte nodes and eight offset bytes per tile.
+The common generation limit still applies. No consolidation is performed.
+
+Quarter-meter increments over half-meter spacing limit exact cardinal ramps
+to multiples of 0.5 rise per meter. Shallower changes can become flats and
+ramps. Diagonal directions, ridges and cliff outlines can show grid bias.
+The headless tiled suite covers both modes, including synthetic 12 × 12
+cardinal and diagonal planes, absolute elevations, shared edges, material
+classes, collision triangles and raycasts after regeneration.

@@ -7,4 +7,4 @@
 script = ExtResource("1")
 
 [node name="ReferenceActor" parent="." unique_id=311032458 instance=ExtResource("2_3wqyw")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.5, 5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 5)
